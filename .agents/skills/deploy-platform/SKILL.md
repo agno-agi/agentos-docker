@@ -1,91 +1,97 @@
 ---
 name: deploy-platform
-description: Deploy this AgentOS using its own provider instructions, configure JWT verification, and verify the public service. Use for first deployment, redeployment, or production configuration changes.
+description: Deploy this AgentOS to a Docker host with its production Compose override, turn on sign-in and check the live platform. Use when the person wants the platform live or in production, wants to redeploy or update what is deployed, or wants a production setting or credential changed.
 ---
 
-# Deploy the Platform
+# Deploy the platform on a Docker host
 
-Read `AGENTS.md`, the README deployment section, and this repository's deploy
-configuration and scripts. Use those files to identify the provider and its exact
-commands, required CLI versions, environment file, and teardown behavior.
-Do not assume every template has deploy scripts or supports the same flags.
-For Docker or an existing Kubernetes cluster, follow the repository's Compose or
-Helm instructions.
+Your job is to get this repository running on the person's Docker host with sign-in on, and
+to show that it works. The host builds and runs this checkout with
+[compose.yaml](../../../compose.yaml) and [compose.prod.yaml](../../../compose.prod.yaml).
+The person enters the secrets in the host's `.env`; you prepare the repository, tell them
+what to set and check each result.
 
-Never print credentials or the MCP connect secret. The JWT verification key is
-public and may be shared to complete configuration.
+You are done when the deployed platform runs with `RUNTIME_ENV=prd`, `/health` answers,
+`/agents` refuses a request with no token, and the AgentOS UI connects and gets an answer
+from Super Agent. Say which of these you checked yourself and which the person told you.
 
-## 1. Prepare
+The order matters. With `prd` and no verification key the API refuses to start, so do
+steps 2 and 3 before step 4.
 
-- Check the required tools and the authenticated provider account. Interactive
-  logins belong in the user's terminal.
-- Confirm the intended workspace, account, project, region, or cluster context
-  before making changes. Use the inputs required by this repository's commands.
-- Set up the project environment if the deploy scripts need it. Use the production
-  env file documented in the README; create it from `example.env` only if absent.
-  Configure credentials without printing them. Check how the deploy scripts load
-  settings rather than assuming they read `.env` or exported shell variables.
-- Keep production authentication enabled. Do not upload `RUNTIME_ENV=dev`.
-  Configure `JWT_VERIFICATION_KEY` or a `JWT_JWKS_FILE` available on the server.
-- If a sandbox is requested, configure its provider and `REPOSITORY` in
-  `app/sandbox.py` using the [sandbox setup guide](../../../docs/harnesses.md).
-  AgentCore needs an existing runtime, host AWS access, and an S3 checkpoint bucket.
-  Set `SANDBOX_ENABLED = True` and the repository in code; set `SANDBOX_PROVIDER=agentcore`,
-  runtime ARN and checkpoint bucket/prefix in the hosted environment. Do not attach
-  an API disk or use PostgreSQL for checkpoint archives. Supply GitHub tokens at
-  runtime and optional Bedrock overrides through the provider's `env`.
-  Never put secret values in source.
-- See [docs/scaling.md](../../../docs/scaling.md) for current scaling guidance.
+## 1. The repository and the host
 
-## 2. Choose first deployment or update
+The host deploys a checkout of a repository the person owns. If `origin` is still the public
+template, [Make this platform yours](../../../README.md#make-this-platform-yours) in the
+README has the commands; use a private repository unless they want it public. The host needs
+Docker Compose 2.24.4 or newer and a public HTTPS reverse proxy or tunnel to port 8000,
+which Compose publishes on loopback only.
 
-Use the provider's status/list commands, saved project identifiers, and local
-configuration to find an existing deployment. A failed health check does not mean
-its resources are gone. Resolve authentication, permission, and network errors
-before deciding to create anything. Link an existing project where required.
+Before deploying, read [`app/sandbox.py`](../../../app/sandbox.py) and the `agents` list in
+[`app/main.py`](../../../app/main.py). With a coding agent listed and `SANDBOX_ENABLED = True`,
+the override's `SANDBOX_PROVIDER=agentcore` stops the API from starting until the AWS
+settings in [docs/coding-agents.md](../../../docs/coding-agents.md#aws-agentcore-sandbox) are
+in the host's `.env`. Do that setup first, or deploy with sandboxes off and add them later with
+[setup-coding-agents](../setup-coding-agents/SKILL.md).
 
-For a new deployment, explain which resources will be created, their billing,
-and the actual teardown command and data it deletes. Run the README's first-deploy
-procedure with the intended account and target explicitly selected.
-For owned infrastructure, configure its public URL and JWT key before first boot.
+If the person already has this deployed, reuse its checkout, `.env` and database volume and
+go to "Updating" below.
 
-For an update, follow the README's code and environment update commands. Read the
-scripts to establish their order and whether updating settings also triggers a
-redeploy. Use flags such as `--no-deploy` only when implemented by that script.
-If a command fails, inspect existing resources and any partial settings changes
-before retrying. Do not create a second project to recover from a failed deploy.
+## 2. Sign-in
 
-## 3. Complete authentication and settings
+In [AgentOS](https://os.agno.com/?ref=docker-template), the person creates a **Live**
+connection with the public HTTPS URL, enables JWT authorization for it (when connecting, or
+later from the OS Settings page) and copies the public verification key.
 
-Some providers create a URL before the API can start. Follow this repository's
-handoff: use that URL to connect a Live OS at https://os.agno.com/?ref=docker-template, enable token-based
-JWT authorization, and obtain the public verification key. Save the full key as a
-quoted multiline `JWT_VERIFICATION_KEY` in the production settings, or configure
-`JWT_JWKS_FILE`. Then use the documented sync/deploy commands to finish.
-Do not treat an exit code or missing-key stop as identical across providers.
+## 3. Production settings
 
-Ensure `AGENTOS_URL` is the public HTTPS URL used by the scheduler and MCP OAuth.
-Keep `MCP_CONNECT_SECRET` in the production settings for browser MCP connections.
-Check how this provider clears remote variables; removing a local line may not
-remove the saved value. Database credential rotation is separate from updating
-API settings. Disable a sandbox by setting `SANDBOX_ENABLED = False` in `app/sandbox.py` and
-redeploying.
+In `.env` on the host (`cp example.env .env` if it is missing), the person sets:
 
-## 4. Verify and hand over
+| Variable | Value |
+| --- | --- |
+| `OPENAI_API_KEY` | The real key, in place of the placeholder. Compose passes `.env` through unchanged. |
+| `DB_PASS` | A strong password, before the first start. Changing it later does not change an existing database's password. |
+| `AGENTOS_URL` | The public HTTPS URL, with no trailing slash. Scheduling and MCP sign-in use it. |
+| `JWT_VERIFICATION_KEY` | The whole public PEM, in quotes, with real line breaks. |
+| What the agents need | For example `ANTHROPIC_API_KEY` or `CLAUDE_1_OAUTH_TOKEN` for `claude-1`. [example.env](../../../example.env) lists them. |
 
-Build submission is not successful deployment. Inspect bounded provider logs and
-test the public URL: `/health` must succeed; unauthenticated `/agents` requests and
-MCP initialization POSTs must reject access. A plain `GET /mcp` may return public
-server-card metadata; it does not test authorization. With MCP OAuth enabled,
-verify the POST's Bearer challenge. Exercise an authenticated request with an
-existing token, then confirm the UI connects at
-[os.agno.com](https://os.agno.com/?ref=docker-template).
+Secrets go into `.env` by the person's hand, never through you. Leave settings that already
+work as they are.
 
-Model prompts spend calls; report exactly what ran. Coding agent HTTP runs, delegation,
-and Company Task completion need separate verification before claiming they work.
+For Claude and ChatGPT to connect over MCP, also set `MCP_CONNECT_SECRET` to a long random
+value; the client connects to `<AGENTOS_URL>/mcp` and the person enters the secret on the
+consent page. Coding clients use `uvx agno connect --url <AGENTOS_URL>`.
 
-Provide the URL, verification results, and this repository's commands for code
-updates, settings, logs, and teardown. For browser MCP, use `<AGENTOS_URL>/mcp` and
-tell the user to enter `MCP_CONNECT_SECRET` from the production settings into the
-consent page; do not print it. For coding clients, use
-`uvx agno connect --url <AGENTOS_URL>`.
+## 4. Start it
+
+```sh
+docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+```
+
+The override sets `RUNTIME_ENV=prd`, removes the development bind mount and hot reload, and
+keeps PostgreSQL on loopback. If the API does not come up, the reason is in
+`docker compose logs agentos-api`.
+
+## 5. Check it
+
+- `/health` answers and `/docs` loads.
+- `/agents` with no token is refused.
+- The AgentOS UI connects and Super Agent answers the person. With sign-in on, a new person
+  has the `member` role, which runs agents but not Super Agent; Super Agent needs the
+  `platform` role. Give it to the people who should have it in the AgentOS UI's user
+  management, or through the `/authz` API.
+- With MCP set up: a POST to `/mcp` with no token is refused and the person's client
+  connects. A plain `GET /mcp` shows nothing either way.
+
+Production has its own database. Agents built by Super Agent locally, documents and CompanyOS
+records are not there until they are added there.
+
+## Updating
+
+On the host, pull the branch and run the command in step 4 again; it rebuilds the image and
+replaces the API. After a change to `.env`, run the same command: a restart does not read
+the file again. Keep the database volume: every conversation, agent built in Studio and
+CompanyOS record is in it, and `docker compose down -v` deletes it.
+
+Coding agents and their sandboxes on the deployed platform are set up with
+[setup-coding-agents](../setup-coding-agents/SKILL.md), and more than one API instance in
+[docs/scaling.md](../../../docs/scaling.md).

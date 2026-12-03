@@ -14,5 +14,5 @@ def default_model() -> OpenAIResponses:
 
 
 def super_agent_model() -> OpenAIResponses:
-    """Model for Super Agent and Company work."""
-    return OpenAIResponses(id="gpt-6.1-sol")
+    """Model for Super Agent and CompanyOS."""
+    return OpenAIResponses(id="gpt-6.1-terra")

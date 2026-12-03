@@ -1,54 +1,47 @@
 ---
 name: review-and-improve
-description: Review this AgentOS repository for public readiness after a refactor or before release. Compare documentation, skills, configuration, component wiring and scripts with the implementation; fix clear documentation drift when requested and report behavioral issues with evidence. Use for a repository consistency sweep, not agent-quality tuning or deployment.
+description: Check that this repository does what its documents say. Compares README, AGENTS.md, docs, example.env and the skills with the code, the configuration and the running platform, reports each mismatch and fixes the documents when asked. Use for a consistency check of the repository, before a release, or after a refactor or an upgrade. This is about the repository, not about how well an agent answers; for that use improve.
 ---
 
-# Review and Improve
+# Review the repository
 
-Check that the repository does what it says. Compare the documentation, skills and
-configuration with the code, fix clear documentation errors when asked to improve, and report
-behavior problems with evidence. A review-only request changes nothing.
+Your job is to find where this checkout does not do what its documents promise.
 
-Read [`AGENTS.md`](../../../AGENTS.md) and `git status` first. When comparing with a branch or
-PR, note the base and head commits.
+A good result is a list of mismatches, the ones that would hurt a user first. Each has the
+file and line that makes the promise, what the code or the running platform does instead,
+and which side you think is wrong. A request to review changes nothing. A request to fix
+covers the documents; a mismatch that needs a code change is reported, with the evidence.
 
-## 1. Compare
+## Where the promises are, and what to check them against
 
-Review the files the user named. For the whole repository, check that:
+| The documents say | Check it against |
+| --- | --- |
+| Which agents, teams and workflows the platform serves | What `AgentOS(...)` is given in [`app/main.py`](../../../app/main.py), and `GET /agents`, `/teams` and `/workflows` on the running stack at `http://localhost:8000` |
+| Descriptions and quick prompts | [`app/config.yaml`](../../../app/config.yaml) and `GET /config`. Keys under `manifest` are IDs; an entry shows only while that ID is served. |
+| Settings and their defaults | [`example.env`](../../../example.env), `compose.yaml`, `compose.prod.yaml` and the `getenv` calls in the code and `scripts/`. A coding agent's sign-in names are built from its number, and model keys and `JWT_*` are read by Agno. |
+| What Studio can build with | [`app/registry.py`](../../../app/registry.py) and `GET /registry`, which answers 20 at a time (`?page=2`) and also lists what is declared in code |
+| Goals and Routines | [`app/company.py`](../../../app/company.py), and `GET /company/goals` and `/company/routines` |
+| Coding agents and sandboxes | [`agents/coding_agents.py`](../../../agents/coding_agents.py), [`app/sandbox.py`](../../../app/sandbox.py), the Docker socket mount in `compose.yaml` and `SANDBOX_PROVIDER` in `compose.yaml` and `compose.prod.yaml` |
+| Local setup and deployment | `compose.yaml`, `Dockerfile` and [`compose.prod.yaml`](../../../compose.prod.yaml) |
+| Commands | Run the ones that only read. [`AGENTS.md`](../../../AGENTS.md#verification) says what each check shows and which ones spend model calls. |
+| Eval cases | [`evals/cases.py`](../../../evals/cases.py): each names an agent or team and tools that exist |
+| Links between the documents and the skills | Each resolves, anchors included |
 
-- Every agent and team in `agents/` and `teams/` that should be served is registered in
-  `app/main.py` and described in `app/config.yaml`.
-- README, `AGENTS.md`, `example.env` and the skills name files, commands, settings and
-  defaults that exist and work.
-- What the docs say about Studio, knowledge, learning and notes matches `app/registry.py`.
-- Eval cases in `evals/cases.py` target agents and tools that exist.
-- Sandbox, MCP and deployment docs match `app/sandbox.py`, `app/interfaces.py`,
-  `compose.yaml`, `Dockerfile` and the provider deployment files listed in `AGENTS.md`.
-- Skill links resolve and each skill hands off to the right next skill.
+## What is not obvious
 
-Super Agent, Platform Builder and Mini Agent belong to Agno; do not add application copies of
-them. Before renaming or removing a component, check saved schedules and Studio references.
-
-## 2. Verify
-
-```sh
-source .venv/bin/activate
-./scripts/validate.sh
-git diff --check
-```
-
-With the API running, also check `/docs` and `./scripts/mcp_check.sh`. Run evals or model
-prompts only when the user asks; they spend model calls and save results. Do not run the
-coding agents as a routine check, because they execute code.
-
-## 3. Report
-
-Lead with findings, most serious first: file and line, what triggers the problem, what
-happens, and the fix. Separate problems that were already there from ones the change
-introduced. Say what you corrected, what you checked and what you did not. When you changed
-files, record the checks in `tmp/VERIFY.md`.
-
-For follow-up work use [extend-agent](../extend-agent/SKILL.md) for behavior changes,
-[create-evals](../create-evals/SKILL.md) for missing coverage,
-[improve](../improve/SKILL.md) for failing evals and hardening, and
-[deploy-platform](../deploy-platform/SKILL.md) for deployment.
+- There are three things to compare, not two. `app/company.py` is read once, when a Goal or
+  Routine is first created, and `app/config.yaml` is read when the API starts. The running
+  platform can differ from both the documents and the code. So can the images: the API image
+  and `agno-sandbox:local` hold the Agno they were built with, not the one pinned today.
+- When a document and the code disagree, work out which one is the mistake before changing
+  either. A document that describes the safer or the intended behavior is often right, and
+  editing it to match the code hides a bug. Say which side you think is wrong and why.
+- Statements about a default go stale first: what is on or off, a version, a count. Check
+  each against the line of code that sets it.
+- Super Agent, Platform Builder and Mini Agent belong to Agno, and `GET /agents` does not list
+  the last two. What they do is checked against the pinned Agno, whose source is in the API
+  container, not against this repository.
+- The skills are documents too. In them it is endpoints, command flags and counts that go
+  stale.
+- Ask before running evals, agents or coding agents as part of a review. They spend model
+  calls, and coding agents run commands.
