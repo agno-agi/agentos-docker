@@ -1,4 +1,4 @@
-"""Optional Docker and AgentCore sandboxes."""
+"""Sandboxes for coding agents."""
 
 from collections.abc import Mapping
 from os import getenv
@@ -9,8 +9,8 @@ from agno.sandbox.checkpoint import FileCheckpointStore
 from agno.sandbox.docker import DockerSandbox
 
 SANDBOX_ENABLED = False
-# Set your repository and branch before enabling sandboxes.
-REPOSITORY: Repository | None = None
+# Cloned repositories available in every sandbox. Can be empty.
+REPOSITORIES: list[Repository] = []
 LOCAL_CHECKPOINTS = Path(__file__).resolve().parents[1] / "tmp" / "checkpoints"
 
 
@@ -77,7 +77,4 @@ def sandbox_env(overrides: Mapping[str, str] | None = None) -> dict[str, str]:
     )
     values = {name: value for name in names if (value := getenv(name))}
     values.update(overrides or {})
-
-    if values.get("GH_TOKEN") and not values.get("GITHUB_READ_TOKEN"):
-        values["GITHUB_READ_TOKEN"] = values["GH_TOKEN"]
     return values

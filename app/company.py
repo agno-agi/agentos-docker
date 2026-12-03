@@ -5,39 +5,47 @@ CompanyOS
 
 from pathlib import Path
 
-from agno.company import Product, Routine, Source
+from agno.company import Goal, Routine, Source
 
-from app.sandbox import REPOSITORY
+# The upstream template for this AgentOS.
+UPSTREAM = "https://github.com/agno-agi/agentos-docker"
+UPSTREAM_PIN = "https://raw.githubusercontent.com/agno-agi/agentos-docker/main/pyproject.toml"
 
-MAINTENANCE = """\
-Create Projects and Tasks to improve this AgentOS. Read the Product context, existing work
-and AGENTS.md, then review Agno releases since the pinned version and this codebase.
-Look for useful SDK capabilities, bugs, stale configuration and opportunities to simplify.
-Propose up to three high-value improvements as Backlog Tasks in suitable Projects.
-For each, cite source evidence and explain what should change, why it matters and how
-to verify it. Reuse existing proposals instead of creating duplicates.
-Do not accept or execute work. If nothing is worth changing, create no work.
+# These instructions are saved when the Routine is first created.
+# After that, edit the Routine in the Company page.
+MAINTENANCE = f"""\
+Check whether the upstream template for this AgentOS is on a newer Agno version.
+
+Compare the Agno version pinned in this repository's pyproject.toml with the one pinned
+in upstream's pyproject.toml. If upstream's is not newer, stop: propose nothing.
+
+If it is newer, propose one Task, "Upgrade to Agno <version>", with this brief:
+clone {UPSTREAM}, list what changed since this repository's Agno version, take the
+changes that are useful, and open a pull request that mentions the updates, what was
+left out and why. Follow "Upgrading Agno" in AGENTS.md. This work changes a repository,
+so it needs a coding agent.
+
+Propose nothing else. Every run, write the date and both versions to the Goal's status.
 """
 
-products = [
-    Product(
+goals = [
+    Goal(
         id="this-agentos",
-        name="AgentOS",
-        purpose="Improve this AgentOS by scanning this codebase and agno releases.",
+        name="AgentOS maintenance",
+        objective="Keep this AgentOS up to date with its upstream template.",
         sources=[
-            Source(type="website", reference="https://github.com/agno-agi/agno/releases"),
+            Source(type="website", reference=UPSTREAM_PIN),
             Source(type="git", reference=str(Path(__file__).resolve().parents[1])),
-            *([Source(type="git", reference=REPOSITORY.url)] if REPOSITORY is not None else []),
         ],
         routines=[
+            # This routine runs on Agno's default routine executor: `miniagent`.
             Routine(
-                name="agentos-maintenance",
-                executor_type="agent",
-                executor_id="company-manager-internal",
-                cron_expr="0 9 * * *",
-                instructions=MAINTENANCE,
-                enabled=False,
+                enabled=True,
                 auto_accept=False,
+                # Mondays at 9am UTC.
+                cron_expr="0 9 * * 1",
+                instructions=MAINTENANCE,
+                name="agentos-maintenance",
             ),
         ],
     ),
