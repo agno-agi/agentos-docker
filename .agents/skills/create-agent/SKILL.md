@@ -58,8 +58,6 @@ meeting_notes = Agent(
   built in Studio hides that agent.
 - `db=get_postgres_db()` saves its conversations, and the two history lines let a follow-up
   message see the earlier turns.
-- It inherits the caller's identity; do not set a fixed `user_id`. Anonymous runs have
-  unowned sessions and no per-user learning.
 - It has no tools because it needs none. To search and read the web, import `get_web_tools`
   from `app.registry` and pass `tools=[*get_web_tools()]`. With no key it works for light
   use; set `PARALLEL_API_KEY` for real use, because without it the tools go through a shared

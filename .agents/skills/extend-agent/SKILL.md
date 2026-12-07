@@ -24,12 +24,12 @@ should use, ask; otherwise choose and say what you chose.
 | A coding agent's model and settings | [`agents/coding_agents.py`](../../../agents/coding_agents.py) |
 | Remember each user | `learning=shared_learning`, from `app.registry`, and a line in the instructions on what to save |
 | Search operator documents | `knowledge=shared_knowledge`, from `app.registry` (one object, not a list) |
-| Keep notes | Add `shared_notes.tools()` to `tools`, from `app.registry` |
+| Keep notes | Add `shared_notes.tools(name="notes")` to `tools`, from `app.registry` |
 | Search and read the web | Add `*get_web_tools()` to `tools`, from `app.registry`. With no key it works for light use; set `PARALLEL_API_KEY` for real use, because without it a shared endpoint rate-limits. |
 | An MCP server | `MCPTools(url=...)` in `tools`, as `get_web_tools()` does |
 | Make something available in Studio | Declare it in the `Registry(...)` in [`app/registry.py`](../../../app/registry.py) |
 | Description and quick prompts | [`app/config.yaml`](../../../app/config.yaml) |
-| A setting or credential | `.env`, and its name in [`example.env`](../../../example.env). Production has its own `.env`, on the production host. |
+| A setting or credential | `.env`, and its name in [`example.env`](../../../example.env). Production has its own, set on your host. |
 | A new dependency | `pyproject.toml`, then `./scripts/generate_requirements.sh` and rebuild both images |
 | A Goal or a Routine | [`app/company.py`](../../../app/company.py) is read once, when the record is first created. Change a saved one in the Company page or ask Super Agent. |
 | A schedule | Ask Super Agent |

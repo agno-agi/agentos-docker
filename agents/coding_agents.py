@@ -2,7 +2,7 @@
 Coding agents
 =============
 
-Each coding agent has its own sign-in: a subscription when provided, else the API key.
+Each coding agent has its own sign-in: a subscription when provided, or the API key.
 Start with claude-1, codex-1, add claude-2, codex-2 when needed.
 """
 
@@ -24,7 +24,7 @@ cwd = str(Path(__file__).resolve().parents[1]) if sandbox is None else None
 def credentials(parameter: str, setting: str) -> dict[str, Any]:
     """The coding agent's subscription when set.
 
-    A sub that is present but empty is passed on, so the run fails
+    A sub that is present but empty is considered valid, so the run fails
     instead of quietly using the API key.
     """
     value = getenv(setting)

@@ -12,10 +12,16 @@ SANDBOX_ENABLED = False
 # Cloned repositories available in every sandbox. Can be empty.
 REPOSITORIES: list[Repository] = []
 LOCAL_CHECKPOINTS = Path(__file__).resolve().parents[1] / "tmp" / "checkpoints"
+# Maximum time in seconds for one coding agent turn. If it times out,
+# the next turn starts from the last saved checkpoint.
+TURN_SECONDS = 3 * 60 * 60
+# AgentCore sandbox lifetime in seconds, including time to restore and save the workspace.
+# Keep this at or below the runtime's MaxLifetime in scripts/aws.py.
+AGENTCORE_LIFETIME_SECONDS = 4 * 60 * 60
 
 
 def sandbox_provider() -> Sandbox | None:
-    """Use the selected backend only when sandboxes are enabled in code."""
+    """Use the selected backend when sandboxes are enabled."""
     if not SANDBOX_ENABLED:
         return None
 
@@ -42,6 +48,7 @@ def docker_sandbox(env: Mapping[str, str] | None = None) -> DockerSandbox:
         workspace_mb=2048,
         checkpoints=FileCheckpointStore(LOCAL_CHECKPOINTS),
         env=sandbox_env(env),
+        execution_timeout=TURN_SECONDS,
     )
 
 
@@ -62,6 +69,8 @@ def agentcore_sandbox(
             region=getenv("AWS_REGION") or getenv("AWS_DEFAULT_REGION"),
         ),
         env=sandbox_env(env),
+        lifetime=AGENTCORE_LIFETIME_SECONDS,
+        execution_timeout=TURN_SECONDS,
     )
 
 
@@ -69,7 +78,6 @@ def sandbox_env(overrides: Mapping[str, str] | None = None) -> dict[str, str]:
     """Pass GitHub access and commit identity to coding sessions."""
     names = (
         "GH_TOKEN",
-        "GITHUB_READ_TOKEN",
         "GIT_AUTHOR_NAME",
         "GIT_AUTHOR_EMAIL",
         "GIT_COMMITTER_NAME",

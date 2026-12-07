@@ -21,7 +21,7 @@ steps 2 and 3 before step 4.
 ## 1. The repository and the host
 
 The host deploys a checkout of a repository the person owns. If `origin` is still the public
-template, [Make this platform yours](../../../README.md#make-this-platform-yours) in the
+template, [Make this platform yours](../../../README.md#make-this-codebase-yours) in the
 README has the commands; use a private repository unless they want it public. The host needs
 Docker Compose 2.24.4 or newer and a public HTTPS reverse proxy or tunnel to port 8000,
 which Compose publishes on loopback only.
@@ -29,7 +29,7 @@ which Compose publishes on loopback only.
 Before deploying, read [`app/sandbox.py`](../../../app/sandbox.py) and the `agents` list in
 [`app/main.py`](../../../app/main.py). With a coding agent listed and `SANDBOX_ENABLED = True`,
 the override's `SANDBOX_PROVIDER=agentcore` stops the API from starting until the AWS
-settings in [docs/coding-agents.md](../../../docs/coding-agents.md#aws-agentcore-sandbox) are
+settings in [docs/coding-agents.md](../../../docs/agentcore.md) are
 in the host's `.env`. Do that setup first, or deploy with sandboxes off and add them later with
 [setup-coding-agents](../setup-coding-agents/SKILL.md).
 
@@ -57,9 +57,7 @@ In `.env` on the host (`cp example.env .env` if it is missing), the person sets:
 Secrets go into `.env` by the person's hand, never through you. Leave settings that already
 work as they are.
 
-For Claude and ChatGPT to connect over MCP, also set `MCP_CONNECT_SECRET` to a long random
-value; the client connects to `<AGENTOS_URL>/mcp` and the person enters the secret on the
-consent page. Coding clients use `uvx agno connect --url <AGENTOS_URL>`.
+Connect the MCP client to `<AGENTOS_URL>/mcp`, sign in with Agno and approve the connection. Use the public origin registered in the AgentOS UI.
 
 ## 4. Start it
 

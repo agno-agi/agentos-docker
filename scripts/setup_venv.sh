@@ -4,7 +4,7 @@
 #
 #    Virtual Environment Setup
 #
-#    Usage: ./scripts/venv_setup.sh
+#    Usage: ./scripts/setup_venv.sh
 #
 ############################################################################
 

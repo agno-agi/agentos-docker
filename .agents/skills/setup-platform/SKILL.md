@@ -20,9 +20,18 @@ answer does.
    is exported in the person's shell, write it into `.env` from there without printing it.
    Otherwise open `.env` in their editor (`code .env`, `cursor .env`, or `open -t .env` on a
    Mac) and ask them to paste it. A terminal editor opened from your shell hangs the session.
-3. **Start.** If `http://localhost:8000/health` already answers, the platform is running: go
-   to step 4, because starting it again replaces the API and cuts off work in progress.
-   Otherwise `docker compose up -d --build`, then wait for `/health`. The first build takes a
+3. **Start.** If `http://localhost:8000/health` already answers, check which checkout is serving it.
+   From the repository root, run `docker compose ps agentos-api`. Check that it publishes
+   host port 8000, then inspect its source mount:
+
+   ```sh
+   docker inspect --format '{{range .Mounts}}{{if eq .Destination "/app"}}{{.Source}}{{end}}{{end}}' "$(docker compose ps -q agentos-api)"
+   pwd -P
+   ```
+
+   Reuse the running API if both paths identify this checkout. If another checkout or process
+   owns the port, tell the person which one and let them choose before sending a request.
+   If the port is free, run `docker compose up -d --build`, then wait for `/health`. The first build takes a
    few minutes. If Docker says port 8000 or 5432 is taken, or that
    the name `agentos-api` or `agentos-db` is in use, something else on this computer holds
    it, often another checkout of this template. Find out what and let the person choose what
@@ -53,7 +62,7 @@ Offer these. If the person has already asked for one, go on to it.
   test user would not be theirs to change. It is saved in this platform's database. For one
   kept as a file in this repository, use [create-agent](../create-agent/SKILL.md).
 - **Their own repository.** `origin` still points at the public template.
-  [Make this platform yours](../../../README.md#make-this-platform-yours) in the README has
+  [Make this codebase yours](../../../README.md#make-this-codebase-yours) in the README has
   the three commands.
 - **Coding agents.** Claude Code and Codex, each in a sandbox of its own:
   [setup-coding-agents](../setup-coding-agents/SKILL.md).

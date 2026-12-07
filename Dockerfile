@@ -30,6 +30,11 @@ RUN groupadd --gid 1000 sandbox \
 RUN uv pip install --system mypy ruff pytest \
     && touch /etc/agentos-sandbox
 
+# Small command line tools that coding agents reach for in scripts and test suites.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bc gettext \
+    && rm -rf /var/lib/apt/lists/*
+
 # PostgreSQL with pgvector so coding agents can test changes to the AgentOS that require a database.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-common \

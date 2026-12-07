@@ -2,7 +2,7 @@
 AgentOS Registry
 ================
 
-What Super Agent can give the agents it builds: tools, models, functions, knowledge and memory.
+Studio and Super Agent use the tools, models and other resources registered here to build agents, teams and workflows.
 Add here what your agents should be able to use.
 """
 
@@ -24,7 +24,7 @@ from db import create_knowledge, get_postgres_db
 def get_web_tools() -> list[ParallelTools | MCPTools]:
     if getenv("PARALLEL_API_KEY"):
         return [ParallelTools()]
-    # Without a key, Parallel's free hosted search. It is rate limited: set PARALLEL_API_KEY for real use.
+    # Without a key use Parallel's free MCP. Set PARALLEL_API_KEY for real use.
     return [
         MCPTools(
             url="https://mcp.parallel.ai/mcp",
@@ -37,22 +37,25 @@ def get_web_tools() -> list[ParallelTools | MCPTools]:
 
 def get_github_tools() -> list[GithubTools]:
     # With a token set, agents can read GitHub: repositories, issues and pull requests. Read only.
-    token = getenv("GITHUB_READ_TOKEN") or getenv("GH_TOKEN")
+    token = getenv("GH_TOKEN")
     return [GithubTools(access_token=token, read_only=True)] if token else []
 
 
-shared_knowledge = create_knowledge(name="shared-knowledge", table_name="shared_knowledge")
+shared_knowledge = create_knowledge(name="knowledge", table_name="shared_knowledge")
 
 shared_learning = LearningMachine(
     db=get_postgres_db(),
-    name="shared-learning",
+    name="learnings",
     user_profile=UserProfileConfig(mode=LearningMode.AGENTIC),
     user_memory=UserMemoryConfig(mode=LearningMode.AGENTIC),
 )
 
+# Shared notes for Super Agent and other agents. Shared by everyone: without user_scoped=False
+# AgentOS gives each person a notebook of their own when user isolation is on.
 shared_notes = FileSystem(
     db=get_postgres_db(),
-    namespace="shared-notes",
+    namespace="notes",
+    user_scoped=False,
 )
 
 registry = Registry(
@@ -60,16 +63,16 @@ registry = Registry(
     tools=[
         *get_web_tools(),
         *get_github_tools(),
-        shared_notes.tools(add_instructions=True),
+        shared_notes.tools(name="notes", add_instructions=True),
         # Agents can create these files and hand them over in the chat.
         FileGenerationTools(
             enable_pdf_generation=True,
-            enable_docx_generation=True,
-            enable_html_generation=True,
             enable_csv_generation=True,
-            enable_json_generation=True,
             enable_txt_generation=True,
+            enable_json_generation=True,
             enable_code_generation=True,
+            enable_html_generation=True,
+            enable_docx_generation=False,
         ),
     ],
     models=[default_model()],

@@ -42,7 +42,7 @@ Read, and tell the person in two or three lines what you found:
 - Which sign-ins are set, by name only:
 
   ```sh
-  grep -oE '^(CLAUDE_[0-9]+_OAUTH_TOKEN|CODEX_[0-9]+_(AUTH_JSON|ACCESS_TOKEN)|ANTHROPIC_API_KEY|GH_TOKEN|GITHUB_READ_TOKEN)=.' .env | cut -d= -f1
+  grep -oE '^(CLAUDE_[0-9]+_OAUTH_TOKEN|CODEX_[0-9]+_(AUTH_JSON|ACCESS_TOKEN)|ANTHROPIC_API_KEY|GH_TOKEN)=.' .env | cut -d= -f1
   ```
 
 Then ask which coding agents they want (`claude-1`, `codex-1` or both) and how each signs
@@ -51,7 +51,7 @@ in. If they have no preference, recommend both, on the plans they already pay fo
 ## 2. Sign them in
 
 Each coding agent uses a plan when it has a plan sign-in, and an API key otherwise. The
-table in [the coding agents guide](../../../docs/coding-agents.md#sign-a-coding-agent-in-a-plan-or-an-api-key) says
+table in [the coding agents guide](../../../docs/coding-agents.md#plan-sign-in) says
 which one wins.
 
 **`claude-1` on a Claude plan.** The person runs this in their own terminal, not through
@@ -65,29 +65,11 @@ They approve it in the browser and get a token starting `sk-ant-oat01-`. Open `.
 their editor (`code .env`, `cursor .env`, or `open -t .env` on a Mac) and ask them to paste it
 into `CLAUDE_1_OAUTH_TOKEN`. A terminal editor opened from your shell hangs the session.
 
-**`codex-1` on a ChatGPT plan.** The person runs this in their own terminal and signs in
-in the browser with the account whose plan Codex should use:
-
-```sh
-mkdir -p ~/.codex-1
-printf 'cli_auth_credentials_store = "file"\n' > ~/.codex-1/config.toml
-CODEX_HOME=~/.codex-1 codex login
-```
-
-When they say it is done, write the sign-in into `.env` without printing it, then delete the
-folder:
-
-```sh
-python3 - <<'EOF'
-import json, pathlib
-auth = json.dumps(json.loads((pathlib.Path.home() / ".codex-1" / "auth.json").read_text()), separators=(",", ":"))
-env = pathlib.Path(".env")
-lines = [line for line in env.read_text().splitlines() if not line.startswith("CODEX_1_AUTH_JSON=")]
-env.write_text("\n".join([*lines, f"CODEX_1_AUTH_JSON='{auth}'"]) + "\n")
-print("CODEX_1_AUTH_JSON is set.")
-EOF
-rm -rf ~/.codex-1
-```
+**`codex-1` on a ChatGPT plan.** Have the person follow the
+[dedicated sign-in steps](../../../docs/coding-agents.md#plan-sign-in)
+in their own terminal. They create a new temporary folder, sign in, and copy the one-line
+credential into `CODEX_1_AUTH_JSON` in their editor. Once they have saved it, they can
+delete that temporary folder. Verify only that the setting is present.
 
 On a ChatGPT sign-in, `codex-1` does one piece of work at a time. On ChatGPT Enterprise, a
 Codex access token in `CODEX_1_ACCESS_TOKEN` has no such limit; set that or
@@ -116,20 +98,17 @@ choose it knowingly.
 2. In [`compose.yaml`](../../../compose.yaml), uncomment the
    `/var/run/docker.sock:/var/run/docker.sock` line. The API uses it to start sandboxes; the
    sandboxes themselves never get it.
-3. Build the sandbox image. The first build takes several minutes:
-
-   ```sh
-   docker build --target sandbox --load -t agno-sandbox:local .
-   ```
-
-4. Start the platform again: `docker compose up -d --build`, then wait for `/health`.
+3. In the same file, uncomment the `agno-sandbox` entry. It builds the image sandboxes start
+   from, `agno-sandbox:local`, and starts no service.
+4. Start the platform again: `docker compose up -d --build`, then wait for `/health`. It
+   builds the API and the sandbox image; the first build takes several minutes.
 
 A sandbox starts empty, and the coding agent clones what the work names. `REPOSITORIES` lists
 repositories to have cloned and ready in every sandbox. Suggest the person's main repository,
 or leave it empty. It does not limit what a coding agent can clone; the GitHub token does.
 
-Rebuild the sandbox image after an Agno upgrade or a Dockerfile change. It keeps the Agno it
-was built with.
+`docker compose up -d --build` rebuilds the sandbox image with the API, so both hold the same
+Agno after an upgrade or a Dockerfile change.
 
 ## 5. GitHub access
 
@@ -152,13 +131,17 @@ Send each coding agent you turned on this request, with the command in
 > Create sandbox-check.txt containing "The sandbox is working", then read it back. Do not
 > commit or push anything.
 
-The first run starts a sandbox and takes a minute or more. Check that `status` is
-`COMPLETED` and the answer reads the file back. If it fails:
+The first run starts a sandbox and takes a minute or more. `codex-1` waits and answers with
+`status: COMPLETED`. `claude-1` answers at once with `status: PENDING` and no content: read
+its result with the second command in the same section of `AGENTS.md`, and ask again until
+it is `COMPLETED`. Either way, check that the answer reads the file back. If it fails:
 
 - A sign-in error means the setting in `.env` is wrong, expired or empty. A coding agent with
   a plan sign-in never falls back to the API key; make a new sign-in the same way.
-- An error about the image means step 4.3 did not finish. One about the Docker socket means
-  the line in `compose.yaml` is still commented out.
+- An "unexpected keyword argument" error means the sandbox image is older than the API
+  image: the `agno-sandbox` entry in `compose.yaml` is off. Do steps 4.3 and 4.4.
+- Another error about the image means step 4.4 did not finish. One about the Docker socket
+  means the line in `compose.yaml` is still commented out.
 - For anything else, read `docker compose logs agentos-api`.
 
 With `GH_TOKEN` set, offer one real task on a repository the person names, and ask first,
@@ -170,26 +153,30 @@ because it pushes a branch:
 ## 7. From the person's own Claude
 
 The coding agents are now reachable over MCP, so the person can hand work to them from the
-Claude or ChatGPT they already use. Locally, MCP has no sign-in unless `MCP_CONNECT_SECRET`
-is set. For Claude Code:
+Claude or ChatGPT they already use. Local Compose runs MCP in development mode without sign-in. One command adds the platform to the coding clients on this computer (Claude Code,
+Claude Desktop, Codex, Cursor):
 
 ```sh
-claude mcp add --transport http agentos http://localhost:8000/mcp
+uvx agno connect --url http://localhost:8000
 ```
 
 Then, in a new Claude Code session: "Ask claude-1 on AgentOS to review the open pull
-requests in YOUR-ORG/YOUR-REPO." For the deployed platform, deploy-platform sets up
-`MCP_CONNECT_SECRET` and the client connects to `<AGENTOS_URL>/mcp`.
+requests in YOUR-ORG/YOUR-REPO." For the deployed platform, use the same command with
+`--url <AGENTOS_URL>` and sign in with Agno.
+
+Tell the person there are two ways to hand work over, one for a quick task and one for a long
+one. They are in
+[Hand off work from an MCP client](../../../docs/coding-agents.md#hand-off-work-from-an-mcp-client).
 
 ## On the deployed platform
 
-On the Docker host, `compose.prod.yaml` runs sandboxes on AWS AgentCore instead of Docker, and
-checkpoints are kept in S3.
+On a deployed platform, sandboxes run on AWS AgentCore instead of Docker, and checkpoints are
+kept in S3.
 Do this once the platform is deployed with [deploy-platform](../deploy-platform/SKILL.md).
-Follow [AWS AgentCore sandbox](../../../docs/coding-agents.md#aws-agentcore-sandbox) in
+Follow [the AgentCore guide](../../../docs/agentcore.md) in
 order:
 
-1. **AWS profile.** Activate `.venv` (`./scripts/venv_setup.sh` if it is missing). Add
+1. **AWS profile.** Activate `.venv` (`./scripts/setup_venv.sh` if it is missing). Add
    `AWS_PROFILE` and `AWS_REGION` to `.env`. For SSO the person runs
    `aws sso login --profile <profile>` in their own terminal.
 2. **Plan.** Run `scripts/aws.py plan` and show the person the account, region and resource
@@ -198,9 +185,9 @@ order:
    for "Sandbox resources are ready". `scripts/aws.py status` prints the settings again later.
 4. **The API's own key.** The person creates an access key for the printed `ApplicationUser`
    in the AWS console. It never passes through you.
-5. **Host settings first, code second.** The person sets the variables in the docs' table,
-   plus each coding agent's sign-in and `GH_TOKEN`, in `.env` on the host. Only then deploy
-   the `app/main.py` and `app/sandbox.py` changes: with sandboxes on and no AWS settings, the
-   API does not start.
+5. **Host settings first, code second.** The person sets the connection settings printed by `scripts/aws.py status`,
+   plus each coding agent's sign-in and `GH_TOKEN`, in the host's environment settings. Only
+   then push the `app/main.py` and `app/sandbox.py` changes: with sandboxes on and no AWS
+   settings, the API does not start.
 6. **Check.** Once deployed, send each coding agent the request in step 6 from the AgentOS UI,
    in a new conversation. A healthy API alone does not show that sandboxes work.

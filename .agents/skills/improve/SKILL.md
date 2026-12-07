@@ -28,11 +28,12 @@ you could not know without this repository:
 
 - Everything a run did is saved, and locally it needs no token to read.
   `GET /sessions/<session-id>/runs?type=agent` returns each run's messages, tool calls and
-  tool results. The first message is the instructions the model was given, which is how you
-  check that your change is live. `GET /traces?session_id=<session-id>` lists one trace per
+  tool results. For Super Agent and your own agents the first message is the instructions the
+  model was given, which is how you check that your change is live. The coding agents store
+  no instructions: their first message is the person's request. `GET /traces?session_id=<session-id>` lists one trace per
   run, and `GET /traces/<trace-id>` shows its steps: how long each took, what errored, and
   the earlier turns the model was sent. Read these before deciding why an answer was wrong.
-  Super Agent is a team: use `type=team`, because the wrong type returns nothing, not an error.
+  Super Agent is a team: use `type=team`.
 - An agent with `learning=shared_learning` remembers each user across sessions. Use a new
   `user_id` for each side of a comparison, or what it learned before the fix answers for it
   after.

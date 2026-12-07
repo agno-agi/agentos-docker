@@ -31,19 +31,18 @@ Read the matching skill in `.agents/skills/` before starting; `.claude/skills` l
 | Make a named change to an agent, or add something Studio can use | [extend-agent](.agents/skills/extend-agent/SKILL.md) |
 | Write eval cases | [create-evals](.agents/skills/create-evals/SKILL.md) |
 | Find where an agent lets its users down and fix the cause | [improve](.agents/skills/improve/SKILL.md) |
-| Check the repository does what its documents say | [review-and-improve](.agents/skills/review-and-improve/SKILL.md) |
-| Deploy to a Docker host or change what is deployed | [deploy-platform](.agents/skills/deploy-platform/SKILL.md) |
+| Deploy to self-hosted Docker or change what is deployed | [deploy-platform](.agents/skills/deploy-platform/SKILL.md) |
 
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
-| `app/main.py` | The AgentOS: database, Super Agent, CompanyOS, queue and registered agents. Super Agent gets `GithubTools(read_only=True)` when a GitHub token is set; keep it read-only. |
+| `app/main.py` | The AgentOS: database, Super Agent, CompanyOS, queue and registered agents. Super Agent's own tools are listed there: web search, and `GithubTools(read_only=True)` when a GitHub token is set; keep it read-only. |
 | `app/company.py` | Goal, Source and Routine declarations. |
 | `app/config.yaml` | Descriptions and quick prompts shown in the UI. |
-| `app/registry.py` | What Super Agent and Studio can give the agents they build: web search, GitHub reading, file creation, shared knowledge, learning and notes. |
+| `app/registry.py` | What Super Agent and Studio can give the agents they build: web search, GitHub reading, creating HTML, CSV, PDF and text files, shared knowledge, learning and notes. |
 | `app/settings.py` | Model factories. |
-| `app/interfaces.py` | MCP tools and OAuth; optional Slack. |
+| `app/interfaces.py` | MCP tools and optional Slack. Production MCP sign-in is configured in `app/main.py`. |
 | `app/sandbox.py` | Sandbox switch, provider, ready repositories and checkpoints. |
 | `agents/` | Agents declared in code, including the Claude and Codex coding agents. |
 | `db/` | The shared PostgreSQL database and knowledge creation. |
@@ -58,19 +57,20 @@ Run commands from the repository root.
 ```sh
 cp example.env .env            # only if .env is missing; set OPENAI_API_KEY
 docker compose up -d --build   # API on http://localhost:8000, no JWT in development
-./scripts/venv_setup.sh && source .venv/bin/activate
+./scripts/setup_venv.sh && source .venv/bin/activate
 ./scripts/format.sh
 ./scripts/validate.sh          # ruff and mypy; CI runs the same script
 ```
 
-Whenever `requirements.txt` changes, `deactivate` and run `./scripts/venv_setup.sh` again. A venv
+Whenever `requirements.txt` changes, `deactivate` and run `./scripts/setup_venv.sh` again. A venv
 behind the pinned Agno fails `validate.sh` and the evals with errors that look like bugs in this
 repository.
 
-In a sandbox, skip the `venv_setup.sh` line: the image already has every dependency, `ruff`, `pytest` and
+In a sandbox, skip the `setup_venv.sh` line: the image already has every dependency, `ruff`, `pytest` and
 `mypy`, and a sandbox's files count toward its memory limit. Run `format.sh` and `validate.sh` directly.
 
-Python in `agents/`, `app/` and `db/` reloads when saved. `app/config.yaml` is read when the API
+Python in `agents/`, `app/` and `db/` reloads when saved. A reload ends work in progress, so do
+not save these files while a coding agent or a workflow is running. `app/config.yaml` is read when the API
 loads and saving it does not reload: run `docker compose restart agentos-api`. After editing `.env`,
 run `docker compose up -d agentos-api`; a restart does not read `.env` again.
 
@@ -79,7 +79,14 @@ To send an agent a request and read what it did:
 ```sh
 curl -sS -X POST http://localhost:8000/agents/<agent-id>/runs \
   --form-string "message=<the request>" --form-string "user_id=<a test user>" \
-  --form-string "stream=false" | jq '{status, session_id, content, tools: [.tools[]?.tool_name]}'
+  --form-string "stream=false" | jq '{status, run_id, session_id, content, tools: [.tools[]?.tool_name]}'
+```
+
+`claude-1` answers at once with `status: PENDING` and no content, and does the work in the
+background. Read the result when it is done:
+
+```sh
+curl -sS "http://localhost:8000/agents/claude-1/runs/<run_id>?session_id=<session_id>" | jq '{status, content}'
 ```
 
 Super Agent is `/teams/superagent/runs`; what its members did is under `.member_responses[].tools`.
@@ -91,54 +98,10 @@ Dependencies are declared in `pyproject.toml`. After changing them, run
 
 ## Upgrading Agno
 
-A passing `validate.sh` does not show that an upgrade works. AgentOS has to start on the new version
-against a database the old version made, and that database may need a migration. In a sandbox the
-image holds the Agno this branch pins and PostgreSQL with pgvector; nothing is running.
-
-First work out whether the target is newer than the Agno pinned in `pyproject.toml`. When the pin is
-a commit, the target must contain it: `git merge-base --is-ancestor <pinned> <target>` in a clone of
-Agno succeeds. The head of Agno's `main` can be older than the pin. If the target is not newer, stop,
-change nothing and say there is nothing to upgrade to. Never remove a setting from this repository to
-make an older version start.
-
-Then do these steps in this order and report each command with what it answered.
-
-1. **Start a database**, outside the checkout. The defaults in `db/url.py` reach it with no settings.
-   ```sh
-   initdb -D /workspace/pg -U ai --auth=trust
-   pg_ctl -D /workspace/pg -o "-k /tmp" -l /workspace/pg.log -w start && createdb -h localhost -U ai ai
-   ```
-2. **Let the current version create its tables, before you change anything.** Run
-   `RUNTIME_ENV=dev uvicorn app.main:app --port 8000`, wait for `GET /health`, then stop it. This is
-   the database a deployment has when the new version first starts. A new version started on an
-   empty database creates its own tables, and no migration is tested.
-3. **Change the pin** in `pyproject.toml`, then
-   `mkdir -p /workspace/tmp && TMPDIR=/workspace/tmp ./scripts/generate_requirements.sh agno`.
-4. **Install only what changed**, beside the image's packages. The image is read-only and a second
-   full environment does not fit in memory.
-   ```sh
-   git diff -U0 requirements.txt | sed -n 's/^+\([A-Za-z]\)/\1/p' > /workspace/tmp/changed.txt
-   TMPDIR=/workspace/tmp uv pip install --no-cache --no-deps --target /workspace/upgrade -r /workspace/tmp/changed.txt
-   ```
-   Start every later command with `PYTHONPATH=/workspace/upgrade`; without it Python uses the old version.
-5. **Run `PYTHONPATH=/workspace/upgrade ./scripts/validate.sh`** and fix what the new version breaks
-   in this repository. mypy takes about 1 GB, so run it while the app is stopped.
-6. **Start the app on the new version** against the same database, as in step 2 with the
-   `PYTHONPATH`. Check `GET /health` and `GET /company/goals`. If the answer says to apply pending
-   migrations, `POST /databases/all/migrate` and ask again: it must now answer 200 with the Goal the
-   old version saved, with no restart. Run `./scripts/mcp_check.sh`. If `OPENAI_API_KEY` is set,
-   send Super Agent one message:
-   `curl -X POST localhost:8000/teams/superagent/runs -F message=Hello -F stream=false`.
-7. **Stop the app and the database** (`pg_ctl -D /workspace/pg stop`). Commit the pin,
-   `requirements.txt` and your fixes, nothing else.
-
-A sandbox has 2 GB of memory and its files count toward it. `/tmp` holds 128 MB and the home
-directory 256 MB, and filling either ends the session, so keep anything large under `/workspace`
-as above: set `TMPDIR=/workspace/tmp` for any other `uv`, `pytest` or `git clone`, give `uv`
-`--no-cache`, and do not build a second environment (`uv venv`, `uv run --with-requirements`).
-
-This shows the new version starts, migrates and answers on an empty copy of today's tables. It does
-not show the deploy or your real data; say so in the pull request.
+Update the Agno pin in `pyproject.toml`, regenerate `requirements.txt` with
+`./scripts/generate_requirements.sh agno`, and run `./scripts/validate.sh` with the new version.
+Start the upgraded app against a disposable database initialized by the previous version, apply
+any required migrations there, and verify that the existing Goal is still readable.
 
 ## Agents and storage
 
@@ -147,8 +110,11 @@ not show the deploy or your real data; say so in the pull request.
 - Everything shares one database: call `get_postgres_db()` with no arguments. Create a
   knowledge base with `create_knowledge()` so it gets its own contents store.
 - Shared resources come from `app/registry.py`: `shared_knowledge` (operator documents),
-  `shared_learning` (per-user profiles and memories) and `shared_notes.tools()` (a notebook in
-  PostgreSQL). Company knowledge belongs in the CompanyOS wiki.
+  `shared_learning` (per-user profiles and memories) and `shared_notes.tools(name="notes")` (one notebook
+  in PostgreSQL, shared by everyone, which Super Agent also writes). The company's rules belong in
+  the CompanyOS wiki, in `wiki/rules.md`.
+- Documents get into `shared_knowledge` through the Knowledge page in the AgentOS UI or
+  `POST /knowledge/content`. Super Agent cannot add them, and says so when asked.
 
 ## CompanyOS
 
@@ -157,11 +123,16 @@ not show the deploy or your real data; say so in the pull request.
   version pinned in this repository's `pyproject.toml` with the one the template pins and, when
   the template's is newer, proposes one Task, "Upgrade to Agno X". It proposes nothing else and
   accepts nothing.
-- Declarations seed the database once. Saved Goals, Sources and Routines keep later edits,
-  so change saved records through the UI or API, not only in code.
+- Goals with `sync_on_deploy=True` reconcile their declared name, objective, Sources and
+  Routines at startup. Deploy once with the existing declarations to establish a baseline.
+  Later deploys preserve conflicting edits, paused Routines, and Sources added through chat.
 - Leave Routine executors unset to use Agno's default. Explicit executors must be registered
   agents, teams or workflows.
 - Assign sandboxed coding Tasks explicitly to `claude-1` or `codex-1`.
+- When a person sends a Task back with a change, Super Agent starts it again at once. When they
+  say to hold it, it stays Ready until someone asks for it to start, or the hourly automation
+  picks it up.
+- Super Agent cannot run a Routine on demand. `POST /company/routines/<id>/trigger` can.
 
 ## Coding agents and sandboxes
 
@@ -173,6 +144,10 @@ skill; [docs/coding-agents.md](docs/coding-agents.md) is the reference. When cha
   sign-in: `CLAUDE_1_OAUTH_TOKEN` and `CODEX_1_AUTH_JSON` (or `CODEX_1_ACCESS_TOKEN`) put them on plans; with none
   set they use `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, which is a supported choice. A coding agent on
   a plan must never be given the API key. `codex-1` on a plan runs one piece of work at a time.
+- A sandbox runs the Agno its image was built with. The `agno-sandbox` entry in `compose.yaml`
+  rebuilds that image with the API on `docker compose up -d --build`; keep it on when sandboxes
+  are on. An old image fails with errors that look like bugs in `agents/coding_agents.py`, such
+  as an unexpected keyword argument.
 - Without a sandbox they run in the project root on the API host. With `SANDBOX_ENABLED = True`
   in `app/sandbox.py` each conversation or Task gets a sandbox of its own. It starts empty and
   the coding agent clones what the work names with git. `REPOSITORIES` lists repositories to

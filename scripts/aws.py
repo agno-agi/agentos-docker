@@ -120,7 +120,7 @@ class SandboxDeployment:
 
     def __init__(self) -> None:
         session = boto3.Session(profile_name=AWS_PROFILE, region_name=AWS_REGION)
-        self.profile = AWS_PROFILE or "default credential chain"
+        self.profile = session.profile_name or "default credential chain"
         self.region = session.region_name or "us-east-1"
         self.account = session.client("sts", region_name=self.region).get_caller_identity()["Account"]
         self.bucket = BUCKET_NAME or f"{DEPLOYMENT_NAME}-{self.account}-{self.region}"
@@ -306,7 +306,7 @@ def show_connection(values: dict[str, str], region: str) -> None:
     console.print(
         "Create an access key for ApplicationUser in IAM and enter it directly in your host's secret settings."
     )
-    console.print("[dim]Follow docs/coding-agents.md to deploy the API, test checkpoint recovery, and clean up.[/dim]")
+    console.print("[dim]Follow docs/agentcore.md to deploy the API, test checkpoint recovery, and clean up.[/dim]")
 
 
 def show_code(code: str, language: str) -> None:
@@ -464,11 +464,12 @@ Resources:
       NetworkConfiguration:
         NetworkMode: PUBLIC
       ProtocolConfiguration: HTTP
-      # A sandbox session ends after 15 idle minutes or one hour in all.
+      # A sandbox session ends after 15 idle minutes or four hours in all.
+      # MaxLifetime must not be shorter than AGENTCORE_LIFETIME_SECONDS in app/sandbox.py.
       # The next turn restores it from its last checkpoint.
       LifecycleConfiguration:
         IdleRuntimeSessionTimeout: 900
-        MaxLifetime: 3600
+        MaxLifetime: 14400
   ApplicationCaller:
     Type: AWS::IAM::User
     Properties:

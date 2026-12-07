@@ -49,8 +49,7 @@ the API.
 - `expected_tool_calls` takes function names, the ones a run prints as `tools fired`. A tool
   that returns an error as its result still counts as called, and other calls are allowed.
 - A case is a real run. It uses the real database, spends model calls for the agent and the
-  judge, and saves its session and its results (`GET /eval-runs`). An input that could build
-  or change something says not to, as the three cases in the file do.
+  judge, and saves its session and its results (`GET /eval-runs`). For a read-only case, say so in the input.
 - An agent with learning remembers nothing in a case that has no `user_id`. Give each such
   case a test user of its own; what the case saves stays there for its next run.
 - An agent built in Studio or by Super Agent has no file. It loads with
