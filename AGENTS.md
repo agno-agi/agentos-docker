@@ -165,9 +165,9 @@ skill; [docs/coding-agents.md](docs/coding-agents.md) is the reference. When cha
 ## Production
 
 The deployment target is self-hosted Docker, through `compose.prod.yaml` and the
-[deploy-platform](.agents/skills/deploy-platform/SKILL.md) skill. Follow the
-[production setup](README.md#deploy-in-production). Run one API instance with persistent
-PostgreSQL; read [docs/scaling.md](docs/scaling.md) before adding replicas.
+[deploy-platform](.agents/skills/deploy-platform/SKILL.md) skill. Run one API instance with
+persistent PostgreSQL, and read [docs/scaling.md](docs/scaling.md) before adding replicas.
+Follow the [production setup](README.md#deploy-in-production).
 Keep production authorization enabled (`RUNTIME_ENV=prd`); the verification key must be
 configured before the API can start. Preserve provider settings and existing database data.
 

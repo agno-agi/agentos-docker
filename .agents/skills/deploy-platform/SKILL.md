@@ -21,7 +21,7 @@ steps 2 and 3 before step 4.
 ## 1. The repository and the host
 
 The host deploys a checkout of a repository the person owns. If `origin` is still the public
-template, [Make this platform yours](../../../README.md#make-this-codebase-yours) in the
+template, [Make this codebase yours](../../../README.md#make-this-codebase-yours) in the
 README has the commands; use a private repository unless they want it public. The host needs
 Docker Compose 2.24.4 or newer and a public HTTPS reverse proxy or tunnel to port 8000,
 which Compose publishes on loopback only.
@@ -29,7 +29,7 @@ which Compose publishes on loopback only.
 Before deploying, read [`app/sandbox.py`](../../../app/sandbox.py) and the `agents` list in
 [`app/main.py`](../../../app/main.py). With a coding agent listed and `SANDBOX_ENABLED = True`,
 the override's `SANDBOX_PROVIDER=agentcore` stops the API from starting until the AWS
-settings in [docs/coding-agents.md](../../../docs/agentcore.md) are
+settings in [docs/agentcore.md](../../../docs/agentcore.md) are
 in the host's `.env`. Do that setup first, or deploy with sandboxes off and add them later with
 [setup-coding-agents](../setup-coding-agents/SKILL.md).
 
@@ -39,8 +39,8 @@ go to "Updating" below.
 ## 2. Sign-in
 
 In [AgentOS](https://os.agno.com/?ref=docker-template), the person creates a **Live**
-connection with the public HTTPS URL, enables JWT authorization for it (when connecting, or
-later from the OS Settings page) and copies the public verification key.
+connection with the public URL, enables JWT authorization for it (when connecting, or later
+from the OS Settings page) and copies the public verification key.
 
 ## 3. Production settings
 
@@ -57,7 +57,10 @@ In `.env` on the host (`cp example.env .env` if it is missing), the person sets:
 Secrets go into `.env` by the person's hand, never through you. Leave settings that already
 work as they are.
 
-Connect the MCP client to `<AGENTOS_URL>/mcp`, sign in with Agno and approve the connection. Use the public origin registered in the AgentOS UI.
+To connect Claude or ChatGPT, add `<AGENTOS_URL>/mcp` in the client, sign in with Agno
+and approve the connection. Use the same public origin registered in the AgentOS UI.
+Coding clients can use `uvx agno connect --url <AGENTOS_URL>`. People who previously
+connected with a shared secret will need to reconnect and sign in.
 
 ## 4. Start it
 
@@ -90,6 +93,5 @@ replaces the API. After a change to `.env`, run the same command: a restart does
 the file again. Keep the database volume: every conversation, agent built in Studio and
 CompanyOS record is in it, and `docker compose down -v` deletes it.
 
-Coding agents and their sandboxes on the deployed platform are set up with
-[setup-coding-agents](../setup-coding-agents/SKILL.md), and more than one API instance in
-[docs/scaling.md](../../../docs/scaling.md).
+To enable hosted coding agents, follow [setup-coding-agents](../setup-coding-agents/SKILL.md).
+See [docs/scaling.md](../../../docs/scaling.md) before adding API replicas.
