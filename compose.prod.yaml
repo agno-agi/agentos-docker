@@ -22,8 +22,9 @@ services:
       RUNTIME_ENV: prd
       SANDBOX_PROVIDER: ${SANDBOX_PROVIDER:-agentcore}
       AGNO_DEBUG: "False"
+      # Older .env files contain a shared secret that Agno sign-in no longer uses.
+      MCP_CONNECT_SECRET: ""
       AGENTOS_URL: ${AGENTOS_URL:-http://127.0.0.1:8000}
-      MCP_CONNECT_SECRET: ${MCP_CONNECT_SECRET:-}
 
   # Keep Postgres bound to loopback for host-side GUI/psql access.
   # Publishing it on all interfaces would expose it through Docker's
