@@ -20,8 +20,10 @@ steps 2 and 3 before step 4.
 
 ## 1. The repository and the host
 
-Deploy from a GitHub repository the person owns. Use a private repository unless they
-want it public. If `origin` points to the template, rename it to `upstream` and set
+Use the GitHub `OWNER/REPO` the person specified. If it’s unclear, ask “Which GitHub
+`OWNER/REPO` should I use?” Wait for their answer before creating the repository or pushing.
+
+Use a private repository unless they want it public. If `origin` points to the template, rename it to `upstream` and set
 `origin` to their repository.
 
 For the first push, confirm `git ls-remote origin` succeeds and returns no refs. Review
