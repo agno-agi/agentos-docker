@@ -1,6 +1,6 @@
 ---
 name: deploy-platform
-description: Deploy this AgentOS to a Docker host with its production Compose override, turn on sign-in and check the live platform. Use when the person wants the platform live or in production, wants to redeploy or update what is deployed, or wants a production setting or credential changed.
+description: Deploy this AgentOS to a Docker host with its production Compose override, configure the public URL for scheduling and MCP sign-in, and check the live platform. Use when the person wants the platform live or in production, wants to redeploy or update what is deployed, or wants a production setting or credential changed.
 ---
 
 # Deploy the platform on a Docker host
@@ -64,7 +64,7 @@ In `.env` on the host (`cp example.env .env` if it is missing), the person sets:
 | --- | --- |
 | `OPENAI_API_KEY` | The real key, in place of the placeholder. Compose passes `.env` through unchanged. |
 | `DB_PASS` | A strong password, before the first start. Changing it later does not change an existing database's password. |
-| `AGENTOS_URL` | The public HTTPS URL, with no trailing slash. Scheduling and MCP sign-in use it. |
+| `AGENTOS_URL` | The public HTTPS URL of the deployed AgentOS without a trailing slash. The scheduler and MCP sign-in use this URL. |
 | `JWT_VERIFICATION_KEY` | The whole public PEM, in quotes, with real line breaks. |
 | What the agents need | For example `ANTHROPIC_API_KEY` or `CLAUDE_1_OAUTH_TOKEN` for `claude-1`. [example.env](../../../example.env) lists them. |
 
